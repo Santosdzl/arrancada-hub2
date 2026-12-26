@@ -1,214 +1,214 @@
 
--- ARRANCADA HUB | FARM EDITION
--- Roblox / Delta Mobile
--- Interface e automacao de interacoes disponiveis.
+--[[
+    ARRANCADA HUB 3.0
+    Painel mobile para Roblox
+    Coleta de doces por ProximityPrompt
+]]
 
 local Players = game:GetService("Players")
-local ProximityPromptService =
-    game:GetService("ProximityPromptService")
+local Workspace = game:GetService("Workspace")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 
 local player = Players.LocalPlayer
-local playerGui = player:WaitForChild("PlayerGui")
-
-local previous = playerGui:FindFirstChild("ARRANCADA_FARM")
-if previous then previous:Destroy() end
-
 local settings = {
-    money = false,
-    race = false,
     candy = false,
-    minimized = false
+    money = false,
+    race = false
 }
 
+local running = true
+local busy = {}
+
+-- INTERFACE
 local gui = Instance.new("ScreenGui")
-gui.Name = "ARRANCADA_FARM"
+gui.Name = "ArrancadaHub"
 gui.ResetOnSpawn = false
-gui.Parent = playerGui
+gui.Parent = game:GetService("CoreGui")
 
-local main = Instance.new("Frame")
-main.Size = UDim2.fromOffset(280, 290)
-main.Position = UDim2.new(0.5, -140, 0.5, -145)
-main.BackgroundColor3 = Color3.fromRGB(18, 20, 28)
-main.BorderSizePixel = 0
-main.Active = true
-main.Draggable = true
-main.Parent = gui
+local frame = Instance.new("Frame")
+frame.Size = UDim2.fromOffset(260, 300)
+frame.Position = UDim2.new(0.5, -130, 0.3, 0)
+frame.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.Draggable = true
+frame.Parent = gui
 
-Instance.new("UICorner", main).CornerRadius =
-    UDim.new(0, 12)
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 12)
+corner.Parent = frame
 
-local function create(class, props, parent)
-    local object = Instance.new(class)
-    for key, value in pairs(props) do
-        object[key] = value
-    end
-    object.Parent = parent
-    return object
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -15, 0, 40)
+title.Position = UDim2.fromOffset(10, 0)
+title.BackgroundTransparency = 1
+title.Text = "ARRANCADA HUB 3.0"
+title.TextColor3 = Color3.new(1, 1, 1)
+title.TextSize = 17
+title.Font = Enum.Font.GothamBold
+title.Parent = frame
+
+local status = Instance.new("TextLabel")
+status.Size = UDim2.new(1, -20, 0, 35)
+status.Position = UDim2.fromOffset(10, 45)
+status.BackgroundTransparency = 1
+status.Text = "Sistema iniciado"
+status.TextColor3 = Color3.fromRGB(180, 180, 180)
+status.TextSize = 12
+status.Parent = frame
+
+local function createButton(text, y, callback)
+    local button = Instance.new("TextButton")
+    button.Size = UDim2.new(1, -20, 0, 38)
+    button.Position = UDim2.fromOffset(10, y)
+    button.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+    button.TextColor3 = Color3.new(1, 1, 1)
+    button.Text = text
+    button.TextSize = 13
+    button.Font = Enum.Font.GothamBold
+    button.Parent = frame
+
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, 8)
+    c.Parent = button
+
+    button.MouseButton1Click:Connect(callback)
+    return button
 end
 
-local header = create("TextLabel", {
-    Size = UDim2.new(1, -45, 0, 42),
-    Position = UDim2.fromOffset(12, 0),
-    BackgroundTransparency = 1,
-    Text = "ARRANCADA | FARM",
-    TextColor3 = Color3.fromRGB(255,255,255),
-    Font = Enum.Font.GothamBold,
-    TextSize = 15,
-    TextXAlignment = Enum.TextXAlignment.Left
-}, main)
-
-local minimize = create("TextButton", {
-    Size = UDim2.fromOffset(32, 30),
-    Position = UDim2.new(1, -38, 0, 6),
-    Text = "-",
-    TextSize = 20,
-    TextColor3 = Color3.new(1,1,1),
-    BackgroundColor3 = Color3.fromRGB(45,50,65)
-}, main)
-
-local content = create("Frame", {
-    Size = UDim2.new(1, 0, 1, -48),
-    Position = UDim2.fromOffset(0, 48),
-    BackgroundTransparency = 1
-}, main)
-
-local status = create("TextLabel", {
-    Size = UDim2.new(1, -24, 0, 30),
-    Position = UDim2.fromOffset(12, 0),
-    BackgroundTransparency = 1,
-    Text = "Sistema aguardando",
-    TextColor3 = Color3.fromRGB(170,190,210),
-    Font = Enum.Font.Gotham,
-    TextSize = 11
-}, content)
-
-local function makeButton(text, y, callback)
-    local b = create("TextButton", {
-        Size = UDim2.new(1, -24, 0, 40),
-        Position = UDim2.fromOffset(12, y),
-        BackgroundColor3 = Color3.fromRGB(37,43,58),
-        Text = text,
-        TextColor3 = Color3.new(1,1,1),
-        Font = Enum.Font.GothamBold,
-        TextSize = 12,
-        AutoButtonColor = true
-    }, content)
-
-    Instance.new("UICorner", b).CornerRadius =
-        UDim.new(0, 8)
-
-    b.MouseButton1Click:Connect(callback)
-    return b
+local function toggle(name, button, label)
+    settings[name] = not settings[name]
+    button.Text = label .. (settings[name] and " [ON]" or " [OFF]")
 end
 
-local function toggle(key, button, name)
-    settings[key] = not settings[key]
-    button.Text = name .. ": " ..
-        (settings[key] and "ATIVADO" or "DESATIVADO")
-    button.BackgroundColor3 = settings[key]
-        and Color3.fromRGB(35,110,75)
-        or Color3.fromRGB(37,43,58)
-end
+local candyButton
+local moneyButton
+local raceButton
 
-local moneyButton, raceButton, candyButton
+candyButton = createButton("DOCES [OFF]", 90, function()
+    toggle("candy", candyButton, "DOCES")
+end)
 
-moneyButton = makeButton("FARM DINHEIRO: DESATIVADO", 38,
-    function()
-        toggle("money", moneyButton, "FARM DINHEIRO")
-    end)
+moneyButton = createButton("DINHEIRO [OFF]", 135, function()
+    toggle("money", moneyButton, "DINHEIRO")
+end)
 
-raceButton = makeButton("FARM CORRIDA: DESATIVADO", 86,
-    function()
-        toggle("race", raceButton, "FARM CORRIDA")
-    end)
+raceButton = createButton("CORRIDA [OFF]", 180, function()
+    toggle("race", raceButton, "CORRIDA")
+end)
 
-candyButton = makeButton("FARM DOCES: DESATIVADO", 134,
-    function()
-        toggle("candy", candyButton, "FARM DOCES")
-    end)
-
-makeButton("PARAR TODAS AS FARMS", 182, function()
+createButton("DESLIGAR TUDO", 230, function()
+    settings.candy = false
     settings.money = false
     settings.race = false
-    settings.candy = false
 
-    moneyButton.Text = "FARM DINHEIRO: DESATIVADO"
-    raceButton.Text = "FARM CORRIDA: DESATIVADO"
-    candyButton.Text = "FARM DOCES: DESATIVADO"
+    candyButton.Text = "DOCES [OFF]"
+    moneyButton.Text = "DINHEIRO [OFF]"
+    raceButton.Text = "CORRIDA [OFF]"
 
-    status.Text = "Todas as funcoes desligadas"
+    status.Text = "Automações desligadas"
 end)
 
-minimize.MouseButton1Click:Connect(function()
-    settings.minimized = not settings.minimized
-    content.Visible = not settings.minimized
-    main.Size = settings.minimized
-        and UDim2.fromOffset(280,45)
-        or UDim2.fromOffset(280,290)
-end)
+-- LOCALIZAÇÃO DE DOCES
+local function isCandyPrompt(prompt)
+    local current = prompt.Parent
 
--- Interacoes somente por prompts visiveis e autorizados.
-local function relevant(prompt)
-    local name = prompt:GetFullName():lower()
+    while current and current ~= Workspace do
+        local name = current.Name:lower()
 
-    if settings.candy and
-        (name:find("candy") or name:find("doce")) then
-        return true
-    end
+        if name:find("candy") or name:find("doce") then
+            return true
+        end
 
-    if settings.money and
-        (name:find("cash") or name:find("money") or
-         name:find("coin") or name:find("drop")) then
-        return true
+        current = current.Parent
     end
 
     return false
 end
 
-local busy = {}
+local function getPart(prompt)
+    local current = prompt.Parent
 
-local function interact(prompt)
-    if not relevant(prompt) then return end
+    while current and current ~= Workspace do
+        if current:IsA("BasePart") then
+            return current
+        end
+
+        current = current.Parent
+    end
+
+    return nil
+end
+
+-- COLETA
+local function collect(prompt)
+    if not running or not settings.candy then return end
+    if not prompt:IsA("ProximityPrompt") then return end
     if not prompt.Enabled or busy[prompt] then return end
+    if not isCandyPrompt(prompt) then return end
 
     local character = player.Character
-    local root = character and
-        character:FindFirstChild("HumanoidRootPart")
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    local part = getPart(prompt)
 
-    local part = prompt.Parent
-    if not root or not part:IsA("BasePart") then return end
+    if not root or not part then return end
 
-    if (root.Position-part.Position).Magnitude >
-        prompt.MaxActivationDistance then return end
+    local distance = (root.Position - part.Position).Magnitude
+
+    if distance > prompt.MaxActivationDistance then return end
+
+    if typeof(fireproximityprompt) ~= "function" then
+        status.Text = "Executor sem suporte"
+        return
+    end
 
     busy[prompt] = true
 
     task.spawn(function()
-        pcall(function()
+        local ok = pcall(function()
             fireproximityprompt(prompt)
         end)
-        task.wait(1)
+
+        status.Text = ok and "Interação enviada" or "Falha na interação"
+
+        task.wait(2)
         busy[prompt] = nil
     end)
 end
 
-ProximityPromptService.PromptShown:Connect(function(prompt)
-    interact(prompt)
-end)
-
+-- DETECÇÃO CONTÍNUA
 task.spawn(function()
-    while gui.Parent do
-        if settings.race then
-            status.Text =
-                "Corrida ativada - aguardando interacao valida"
-        elseif settings.money or settings.candy then
-            status.Text =
-                "Coleta ativada - aguardando itens proximos"
-        else
-            status.Text = "Sistema aguardando"
+    while running and gui.Parent do
+        if settings.candy then
+            for _, object in ipairs(Workspace:GetDescendants()) do
+                if object:IsA("ProximityPrompt") then
+                    collect(object)
+                end
+            end
         end
+
         task.wait(1)
     end
 end)
 
-print("ARRANCADA FARM carregado")
+ProximityPromptService.PromptShown:Connect(collect)
+
+-- STATUS
+task.spawn(function()
+    while running and gui.Parent do
+        if settings.candy then
+            status.Text = "Farm de doces ativada"
+        elseif settings.money then
+            status.Text = "Dinheiro: aguardando integração"
+        elseif settings.race then
+            status.Text = "Corrida: aguardando integração"
+        else
+            status.Text = "Sistema pronto"
+        end
+
+        task.wait(1)
+    end
+end)
+
+print("ARRANCADA HUB 3.0 carregado")
+
