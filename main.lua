@@ -1,424 +1,100 @@
-
---==================================================
--- ARRANCADA HUB v2.2
--- Menu integrado + diagnostico automatico
---==================================================
-
+-- ARRANCADA HUB - base integrada v2.0
+-- Funciona como painel cliente; não inventa remotes nem altera dinheiro do servidor.
 local Players = game:GetService("Players")
-local UIS = game:GetService("UserInputService")
-local RS = game:GetService("ReplicatedStorage")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-
+local UIS = game:GetService("UserInputService")
 local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
 
--- Evitar duplicacao
 local GUI_NAME = "ARRANCADA_HUB"
-local function getParent()
-    if gethui then
-        local ok, result = pcall(gethui)
-        if ok and result then return result end
-    end
-    return player:WaitForChild("PlayerGui")
-end
+pcall(function() local old = (gethui and gethui():FindFirstChild(GUI_NAME)) or playerGui:FindFirstChild(GUI_NAME); if old then old:Destroy() end end)
+local parent = playerGui
+if gethui then pcall(function() parent = gethui() end) end
 
-local parent = getParent()
-local old = parent:FindFirstChild(GUI_NAME)
-if old then old:Destroy() end
-
--- ESTADO
-local states = {
-    doces = false,
-    dinheiro = false,
-    eventos = false,
-    diagnostico = false
-}
-
-local report = {}
-
--- GUI
 local gui = Instance.new("ScreenGui")
-gui.Name = GUI_NAME
-gui.ResetOnSpawn = false
-gui.Parent = parent
-
-local main = Instance.new("Frame")
-main.Size = UDim2.fromOffset(390, 440)
-main.Position = UDim2.new(0.5, -195, 0.5, -220)
-main.BackgroundColor3 = Color3.fromRGB(18, 21, 29)
-main.BorderSizePixel = 0
-main.Parent = gui
-
-Instance.new("UICorner", main).CornerRadius =
-    UDim.new(0, 10)
-
-local function make(class, props, parentObject)
-    local obj = Instance.new(class)
-    for k, v in pairs(props) do
-        obj[k] = v
-    end
-    obj.Parent = parentObject
-    return obj
+gui.Name = GUI_NAME; gui.ResetOnSpawn = false; gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling; gui.Parent = parent
+local frame = Instance.new("Frame", gui)
+frame.Size = UDim2.fromOffset(300, 365); frame.Position = UDim2.new(.5,-150,.5,-182)
+frame.BackgroundColor3 = Color3.fromRGB(18,21,29); frame.BorderSizePixel = 0
+Instance.new("UICorner", frame).CornerRadius = UDim.new(0,12)
+local stroke = Instance.new("UIStroke", frame); stroke.Color = Color3.fromRGB(55,105,165); stroke.Thickness = 1.5
+local top = Instance.new("Frame", frame); top.Size = UDim2.new(1,0,0,42); top.BackgroundColor3 = Color3.fromRGB(29,73,119); top.BorderSizePixel = 0
+Instance.new("UICorner", top).CornerRadius = UDim.new(0,12)
+local title = Instance.new("TextLabel", top); title.Size = UDim2.new(1,-50,1,0); title.Position = UDim2.fromOffset(12,0); title.BackgroundTransparency = 1; title.Text = "ARRANCADA HUB  •  v2.0"; title.TextColor3 = Color3.new(1,1,1); title.Font = Enum.Font.GothamBold; title.TextSize = 13; title.TextXAlignment = Enum.TextXAlignment.Left
+local minimize = Instance.new("TextButton", top); minimize.Size = UDim2.fromOffset(34,28); minimize.Position = UDim2.new(1,-40,0,7); minimize.Text = "—"; minimize.Font = Enum.Font.GothamBold; minimize.TextSize = 18; minimize.TextColor3 = Color3.new(1,1,1); minimize.BackgroundColor3 = Color3.fromRGB(42,90,140); Instance.new("UICorner", minimize).CornerRadius = UDim.new(0,7)
+local body = Instance.new("Frame", frame); body.Position = UDim2.fromOffset(10,50); body.Size = UDim2.new(1,-20,1,-60); body.BackgroundTransparency = 1
+local tabs = Instance.new("Frame", body); tabs.Size = UDim2.new(1,0,0,32); tabs.BackgroundTransparency = 1
+local content = Instance.new("Frame", body); content.Position = UDim2.fromOffset(0,40); content.Size = UDim2.new(1,0,1,-40); content.BackgroundTransparency = 1
+local status = Instance.new("TextLabel", content); status.Position = UDim2.new(0,0,1,-27); status.Size = UDim2.new(1,0,0,24); status.BackgroundTransparency = 1; status.TextColor3 = Color3.fromRGB(160,190,220); status.Font = Enum.Font.Gotham; status.TextSize = 10; status.TextXAlignment = Enum.TextXAlignment.Left; status.Text = "Pronto • aguardando"
+local pages = {}; local activePage
+local function makePage(name)
+ local p=Instance.new("Frame",content); p.Size=UDim2.new(1,0,1,-32); p.BackgroundTransparency=1; p.Visible=false; pages[name]=p
+ local b=Instance.new("TextButton",tabs); b.Size=UDim2.new(1/3,-4,1,0); b.Position=UDim2.new((#(function() local t={} for _ in pairs(pages) do table.insert(t,1) end return t end)()-1)/3,0,0,0); b.Text=name; b.Font=Enum.Font.GothamBold; b.TextSize=11; b.TextColor3=Color3.new(1,1,1); b.BackgroundColor3=Color3.fromRGB(38,48,64); Instance.new("UICorner",b).CornerRadius=UDim.new(0,6)
+ b.MouseButton1Click:Connect(function() if activePage then activePage.Visible=false end; p.Visible=true; activePage=p end)
+ return p
 end
-
--- CABECALHO
-local header = make("Frame", {
-    Size = UDim2.new(1, 0, 0, 42),
-    BackgroundColor3 = Color3.fromRGB(28, 91, 160),
-    BorderSizePixel = 0
-}, main)
-
-local title = make("TextLabel", {
-    Size = UDim2.new(1, -85, 1, 0),
-    Position = UDim2.fromOffset(12, 0),
-    BackgroundTransparency = 1,
-    Text = "ARRANCADA HUB v2.2",
-    TextColor3 = Color3.new(1,1,1),
-    Font = Enum.Font.GothamBold,
-    TextSize = 15,
-    TextXAlignment = Enum.TextXAlignment.Left
-}, header)
-
-local minimize = make("TextButton", {
-    Size = UDim2.fromOffset(35, 30),
-    Position = UDim2.new(1, -42, 0, 6),
-    Text = "-",
-    TextSize = 20,
-    Font = Enum.Font.GothamBold,
-    TextColor3 = Color3.new(1,1,1),
-    BackgroundColor3 = Color3.fromRGB(40, 55, 75)
-}, header)
-
--- ARRASTAR
-local dragging = false
-local dragStart, startPos
-
-header.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-    or input.UserInputType == Enum.UserInputType.Touch then
-        dragging = true
-        dragStart = input.Position
-        startPos = main.Position
-    end
+local farm=makePage("FARM"); local race=makePage("CORRIDA"); local cfg=makePage("CONFIG")
+farm.Visible=true; activePage=farm
+local function button(parentObj, text, y, color)
+ local b=Instance.new("TextButton",parentObj); b.Size=UDim2.new(1,0,0,36); b.Position=UDim2.fromOffset(0,y); b.BackgroundColor3=color or Color3.fromRGB(38,48,64); b.TextColor3=Color3.new(1,1,1); b.Font=Enum.Font.GothamBold; b.TextSize=11; b.Text=text; Instance.new("UICorner",b).CornerRadius=UDim.new(0,7); return b
+end
+local function label(parentObj,text,y,height)
+ local l=Instance.new("TextLabel",parentObj); l.Size=UDim2.new(1,0,0,height or 34); l.Position=UDim2.fromOffset(0,y); l.BackgroundTransparency=1; l.TextColor3=Color3.fromRGB(205,215,230); l.Font=Enum.Font.Gotham; l.TextSize=11; l.TextWrapped=true; l.TextXAlignment=Enum.TextXAlignment.Left; l.TextYAlignment=Enum.TextYAlignment.Center; l.Text=text; return l
+end
+local candyEnabled=false; local candyThread
+local function getCandyParts()
+ local root=workspace:FindFirstChild("SeasonalPickups")
+ if not root then return {} end
+ local found={}
+ for _,obj in ipairs(root:GetDescendants()) do
+  if obj:IsA("BasePart") and (obj.Name:lower():find("candy") or obj.Parent.Name:lower():find("candy")) then table.insert(found,obj) end
+ end
+ return found
+end
+local function candyLoop()
+ while candyEnabled do
+  local char=player.Character; local hrp=char and char:FindFirstChild("HumanoidRootPart")
+  if hrp then
+   local parts=getCandyParts(); local nearest,dist
+   for _,part in ipairs(parts) do
+    if part:IsDescendantOf(workspace) then local d=(part.Position-hrp.Position).Magnitude; if not dist or d<dist then nearest,dist=part,d end end
+   end
+   if nearest and dist and dist<180 then
+    if typeof(firetouchinterest)=="function" then
+     pcall(function() firetouchinterest(hrp,nearest,0); task.wait(.12); firetouchinterest(hrp,nearest,1) end)
+    else status.Text="Doces: executor sem firetouchinterest" end
+   end
+   status.Text="Doces: "..#parts.." objetos detectados • coleta depende do servidor"
+  else status.Text="Doces: aguardando personagem" end
+  task.wait(1.2)
+ end
+end
+button(farm,"DOCES: DESLIGADO  [TOCAR PARA LIGAR]",8,Color3.fromRGB(35,105,75)).MouseButton1Click:Connect(function()
+ candyEnabled=not candyEnabled
+ if candyEnabled then status.Text="Doces: automação iniciada"; task.spawn(candyLoop) else status.Text="Doces: desligado" end
 end)
-
-UIS.InputChanged:Connect(function(input)
-    if dragging and (
-        input.UserInputType == Enum.UserInputType.MouseMovement
-        or input.UserInputType == Enum.UserInputType.Touch
-    ) then
-        local delta = input.Position - dragStart
-        main.Position = UDim2.new(
-            startPos.X.Scale,
-            startPos.X.Offset + delta.X,
-            startPos.Y.Scale,
-            startPos.Y.Offset + delta.Y
-        )
-    end
+button(farm,"ANALISAR OBJETOS DE DOCES",52).MouseButton1Click:Connect(function() local n=#getCandyParts(); status.Text="Doces encontrados: "..n end)
+label(farm,"A coleta tenta acionar o toque nos objetos Candy já existentes no mapa. O servidor ainda precisa aceitar a coleta.",98,65)
+button(race,"ANALISAR PISTA / CORRIDA",8).MouseButton1Click:Connect(function()
+ local strip=workspace:FindFirstChild("DragStrip",true)
+ local remotes={}
+ for _,v in ipairs(ReplicatedStorage:GetDescendants()) do if v:IsA("RemoteEvent") or v:IsA("RemoteFunction") then if v.Name:lower():find("race") or v.Name:lower():find("drag") then table.insert(remotes,v.Name) end end end
+ status.Text="Pista: "..(strip and "DragStrip localizado" or "não localizada").." • remotes: "..table.concat(remotes,",")
 end)
-
-UIS.InputEnded:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-    or input.UserInputType == Enum.UserInputType.Touch then
-        dragging = false
-    end
+label(race,"Farm de corrida automática ainda não ativada: o cliente não conhece o protocolo de inscrição, largada e pagamento. Não envio chamadas inventadas para DragEvent/RaceInputProtocol.",58,100)
+button(farm,"STATUS DE DINHEIRO",145).MouseButton1Click:Connect(function()
+ local ls=player:FindFirstChild("leaderstats"); local vals={}
+ if ls then for _,v in ipairs(ls:GetChildren()) do if v:IsA("ValueBase") then table.insert(vals,v.Name.."="..tostring(v.Value)) end end end
+ status.Text=#vals>0 and table.concat(vals," | ") or "Dinheiro: nenhum leaderstat visível"
 end)
-
--- CORPO
-local body = make("Frame", {
-    Position = UDim2.fromOffset(0, 43),
-    Size = UDim2.new(1, 0, 1, -43),
-    BackgroundTransparency = 1
-}, main)
-
-local nav = make("Frame", {
-    Size = UDim2.new(1, -16, 0, 38),
-    Position = UDim2.fromOffset(8, 5),
-    BackgroundTransparency = 1
-}, body)
-
-local content = make("ScrollingFrame", {
-    Position = UDim2.fromOffset(8, 48),
-    Size = UDim2.new(1, -16, 1, -56),
-    BackgroundColor3 = Color3.fromRGB(12, 15, 22),
-    BorderSizePixel = 0,
-    ScrollBarThickness = 4,
-    CanvasSize = UDim2.new(),
-    AutomaticCanvasSize = Enum.AutomaticSize.Y
-}, body)
-
-Instance.new("UICorner", content).CornerRadius =
-    UDim.new(0, 7)
-
-local layout = make("UIListLayout", {
-    Padding = UDim.new(0, 7),
-    SortOrder = Enum.SortOrder.LayoutOrder
-}, content)
-
-local padding = make("UIPadding", {
-    PaddingTop = UDim.new(0, 9),
-    PaddingLeft = UDim.new(0, 9),
-    PaddingRight = UDim.new(0, 9),
-    PaddingBottom = UDim.new(0, 9)
-}, content)
-
-local function clearContent()
-    for _, obj in ipairs(content:GetChildren()) do
-        if obj ~= layout and obj ~= padding then
-            obj:Destroy()
-        end
-    end
-end
-
-local function label(text, color)
-    return make("TextLabel", {
-        Size = UDim2.new(1, -4, 0, 32),
-        BackgroundTransparency = 1,
-        Text = text,
-        TextColor3 = color or Color3.fromRGB(225,230,240),
-        Font = Enum.Font.Gotham,
-        TextSize = 12,
-        TextWrapped = true,
-        TextXAlignment = Enum.TextXAlignment.Left
-    }, content)
-end
-
-local function button(text, callback, color)
-    local b = make("TextButton", {
-        Size = UDim2.new(1, -4, 0, 37),
-        BackgroundColor3 = color or Color3.fromRGB(35, 75, 120),
-        Text = text,
-        TextColor3 = Color3.new(1,1,1),
-        Font = Enum.Font.GothamBold,
-        TextSize = 12,
-        BorderSizePixel = 0
-    }, content)
-
-    Instance.new("UICorner", b).CornerRadius =
-        UDim.new(0, 6)
-
-    b.MouseButton1Click:Connect(callback)
-    return b
-end
-
--- DIAGNOSTICO
-local function getCount(path)
-    local obj = workspace
-    for part in string.gmatch(path, "[^%.]+") do
-        obj = obj and obj:FindFirstChild(part)
-    end
-    return obj
-end
-
-local function countModels(folder)
-    if not folder then return 0 end
-    local n = 0
-    for _, obj in ipairs(folder:GetChildren()) do
-        if obj:IsA("Model") or obj:IsA("BasePart") then
-            n += 1
-        end
-    end
-    return n
-end
-
-local function scan()
-    report = {}
-
-    local candy = getCount("SeasonalPickups")
-    local money = getCount("LiveMoneyDrops")
-    local scenes = getCount("SeasonalEventScenes")
-
-    table.insert(report, "ARRANCADA HUB - DIAGNOSTICO")
-    table.insert(report, "Jogador: " .. player.Name)
-    table.insert(report, "")
-
-    table.insert(report, "DOCES:")
-    table.insert(report, "Modelos: " ..
-        countModels(candy))
-
-    if candy then
-        for _, obj in ipairs(candy:GetChildren()) do
-            table.insert(report, obj:GetFullName())
-        end
-    end
-
-    table.insert(report, "")
-    table.insert(report, "DINHEIRO:")
-    table.insert(report, "Objetos: " ..
-        countModels(money))
-
-    if money then
-        for _, obj in ipairs(money:GetChildren()) do
-            table.insert(report, obj:GetFullName())
-        end
-    end
-
-    table.insert(report, "")
-    table.insert(report, "EVENTOS:")
-
-    if scenes then
-        for _, obj in ipairs(scenes:GetDescendants()) do
-            if obj:IsA("ProximityPrompt")
-            or obj:IsA("ClickDetector") then
-                table.insert(report, obj:GetFullName())
-            end
-        end
-    end
-
-    table.insert(report, "")
-    table.insert(report, "REMOTES:")
-
-    for _, obj in ipairs(RS:GetDescendants()) do
-        if obj:IsA("RemoteEvent")
-        or obj:IsA("RemoteFunction") then
-            table.insert(report, obj:GetFullName())
-        end
-    end
-end
-
--- ABAS
-local function setTab(name)
-    clearContent()
-
-    if name == "FARM" then
-        label("SISTEMAS DE COLETA", Color3.fromRGB(80,180,255))
-
-        label("Doces encontrados: " ..
-            countModels(getCount("SeasonalPickups")))
-
-        label("Objetos de dinheiro: " ..
-            countModels(getCount("LiveMoneyDrops")))
-
-        local function toggle(key, titleText)
-            local b
-            local function update()
-                b.Text = titleText .. ": " ..
-                    (states[key] and "ON" or "OFF")
-                b.BackgroundColor3 = states[key]
-                    and Color3.fromRGB(35,130,75)
-                    or Color3.fromRGB(80,55,55)
-            end
-
-            b = button(titleText .. ": OFF", function()
-                states[key] = not states[key]
-                update()
-            end)
-            update()
-        end
-
-        toggle("doces", "Monitorar doces")
-        toggle("dinheiro", "Monitorar dinheiro")
-
-        label("Monitoramento identifica os objetos. A coleta automatica ainda depende da validacao do jogo.",
-            Color3.fromRGB(230,190,100))
-
-    elseif name == "EVENTOS" then
-        label("EVENTOS E RECOMPENSAS",
-            Color3.fromRGB(80,180,255))
-
-        local scenes = getCount("SeasonalEventScenes")
-
-        label("Cenario de eventos: " ..
-            (scenes and "Encontrado" or "Nao encontrado"))
-
-        local gift = getCount("CommunityGift")
-        label("Presente comunitario: " ..
-            (gift and "Encontrado" or "Nao encontrado"))
-
-        button("ATUALIZAR EVENTOS", function()
-            setTab("EVENTOS")
-        end)
-
-        label("Os eventos podem exigir interacao ou requisitos do servidor.")
-        label("Nenhum Remote desconhecido sera acionado automaticamente.")
-
-    elseif name == "CONFIG" then
-        label("CONFIGURACOES E DIAGNOSTICO",
-            Color3.fromRGB(80,180,255))
-
-        button("EXECUTAR DIAGNOSTICO", function()
-            scan()
-            label("Diagnostico atualizado!")
-        end)
-
-        button("COPIAR RELATORIO", function()
-            scan()
-            local data = table.concat(report, "\n")
-
-            if setclipboard then
-                local ok = pcall(setclipboard, data)
-                label(ok and "Relatorio copiado!" or
-                    "Nao foi possivel copiar.")
-            else
-                label("Copie o relatorio pelo console.")
-                print(data)
-            end
-        end)
-
-        button("DESATIVAR TODAS", function()
-            for key in pairs(states) do
-                states[key] = false
-            end
-            setTab("CONFIG")
-            label("Todos os monitoramentos desligados.")
-        end)
-
-        label("Versao 2.2")
-        label("Jogador: " .. player.Name)
-    end
-end
-
-local tabs = {"FARM", "EVENTOS", "CONFIG"}
-
-for i, name in ipairs(tabs) do
-    local b = make("TextButton", {
-        Size = UDim2.new(1/3, -4, 1, 0),
-        Position = UDim2.new((i-1)/3, 0, 0, 0),
-        BackgroundColor3 = Color3.fromRGB(35, 75, 120),
-        Text = name,
-        TextColor3 = Color3.new(1,1,1),
-        Font = Enum.Font.GothamBold,
-        TextSize = 11
-    }, nav)
-
-    b.MouseButton1Click:Connect(function()
-        setTab(name)
-    end)
-end
-
-local minimized = false
-
-minimize.MouseButton1Click:Connect(function()
-    minimized = not minimized
-    body.Visible = not minimized
-    main.Size = minimized
-        and UDim2.fromOffset(390, 42)
-        or UDim2.fromOffset(390, 440)
-    minimize.Text = minimized and "+" or "-"
-end)
-
--- MONITORAMENTO
-task.spawn(function()
-    while gui.Parent do
-        if states.doces then
-            local folder = getCount("SeasonalPickups")
-            if folder then
-                -- Apenas identifica objetos; nao coleta.
-                local total = countModels(folder)
-            end
-        end
-
-        if states.dinheiro then
-            local folder = getCount("LiveMoneyDrops")
-            if folder then
-                -- Apenas identifica objetos; nao coleta.
-                local total = countModels(folder)
-            end
-        end
-
-        task.wait(2)
-    end
-end)
-
-setTab("FARM")
-
-print("[ARRANCADA HUB] v2.2 carregado!")
+button(cfg,"DESLIGAR TODAS AS AUTOMAÇÕES",8,Color3.fromRGB(130,55,55)).MouseButton1Click:Connect(function() candyEnabled=false; status.Text="Todas as automações desligadas" end)
+button(cfg,"FECHAR PAINEL",52).MouseButton1Click:Connect(function() candyEnabled=false; gui:Destroy() end)
+label(cfg,"Versão base integrada. Nenhum RemoteEvent de dinheiro ou corrida é disparado sem protocolo confirmado.",100,60)
+minimize.MouseButton1Click:Connect(function() body.Visible=not body.Visible; frame.Size=body.Visible and UDim2.fromOffset(300,365) or UDim2.fromOffset(300,42) end)
+-- Arrastar painel em toque ou mouse
+local dragging=false; local dragStart; local startPos
+ top.InputBegan:Connect(function(input) if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then dragging=true; dragStart=input.Position; startPos=frame.Position end end)
+ top.InputChanged:Connect(function(input) if dragging and (input.UserInputType==Enum.UserInputType.MouseMovement or input.UserInputType==Enum.UserInputType.Touch) then local d=input.Position-dragStart; frame.Position=UDim2.new(startPos.X.Scale,startPos.X.Offset+d.X,startPos.Y.Scale,startPos.Y.Offset+d.Y) end end)
+ UIS.InputEnded:Connect(function(input) if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then dragging=false end end)
+print("[ARRANCADA HUB] painel integrado carregado")
